@@ -10,6 +10,7 @@ Outputs PNGs under results/.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import os
 from collections import defaultdict
@@ -17,6 +18,7 @@ from collections import defaultdict
 import matplotlib
 matplotlib.use("Agg")  # headless backend: write PNGs without a display
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
 import numpy as np
 
 from attack.oracle import DecapsOracle, blind_v_coeffs
@@ -36,20 +38,29 @@ def _load_per_key(path):
 
 
 def plot_query_histogram(per_key_rows, out_dir):
-    """Histogram of queries per key, one panel per preset, both variants overlaid."""
+    """Histogram of queries per key: one panel per (variant, n), each with its own
+    x-range (the variants' distributions are far apart, so a shared axis would
+    squash every bar into a sliver)."""
     by_n = defaultdict(lambda: defaultdict(list))
     for r in per_key_rows:
         by_n[int(r["n"])][r["variant"]].append(int(r["queries"]))
     ns = sorted(by_n)
-    fig, axes = plt.subplots(1, len(ns), figsize=(5 * len(ns), 4), squeeze=False)
-    for ax, n in zip(axes[0], ns):
-        for variant, qs in sorted(by_n[n].items()):
-            ax.hist(qs, bins=20, alpha=0.6, label=variant)
-        ax.set_title(f"n = {n}")
-        ax.set_xlabel("oracle queries per key")
-        ax.set_ylabel("count")
-        ax.legend()
-    fig.suptitle("Attack cost: queries per key")
+    variants = sorted({v for n in ns for v in by_n[n]})
+    fig, axes = plt.subplots(len(variants), len(ns), figsize=(4.5 * len(ns), 2.6 * len(variants)),
+                             squeeze=False)
+    for row, variant in enumerate(variants):
+        for col, n in enumerate(ns):
+            ax = axes[row][col]
+            qs = by_n[n].get(variant, [])
+            ax.hist(qs, bins=min(20, max(5, len(set(qs)))), color=f"C{row}")
+            ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+            ax.axvline(np.mean(qs), color="k", linestyle="--", linewidth=1)
+            ax.set_title(f"{variant}, n = {n}  (mean {np.mean(qs):.0f})", fontsize=10)
+            if row == len(variants) - 1:
+                ax.set_xlabel("oracle queries per key")
+            if col == 0:
+                ax.set_ylabel("keys")
+    fig.suptitle("Attack cost: queries per key (dashed = mean)")
     fig.tight_layout()
     path = os.path.join(out_dir, "queries_histogram.png")
     fig.savefig(path, dpi=120)
@@ -112,8 +123,11 @@ def plot_oracle_step(out_dir, n=64, seed=12345):
     return path
 
 
-def main():
-    out = RESULTS_DIR
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="plots from <dir>/per_key.csv; PNGs written to <dir>")
+    ap.add_argument("--dir", default=RESULTS_DIR,
+                    help="results directory holding per_key.csv (default: results/)")
+    out = ap.parse_args(argv).dir
     os.makedirs(out, exist_ok=True)
     paths = [plot_oracle_step(out)]
     per_key_path = os.path.join(out, "per_key.csv")

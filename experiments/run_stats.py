@@ -24,6 +24,7 @@ from scipy.stats import beta
 
 from attack.oracle import DecapsOracle, blind_v_coeffs
 from attack.pc_attack import recover_secret, recovered_error, validate_recovery
+from experiments.meta import check_not_overwriting, write_section
 from mini_amoeba import pke, ring
 from mini_amoeba.params import preset
 
@@ -125,9 +126,14 @@ def main(argv=None) -> None:
     ap.add_argument("--keys", type=int, default=100)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--variants", nargs="+", default=["naive", "bounded", "early-stop"])
-    ap.add_argument("--out", default=RESULTS_DIR)
+    ap.add_argument("--out", default=RESULTS_DIR,
+                    help="output directory (default: results/); a new run never "
+                         "overwrites an earlier one unless --overwrite is given")
+    ap.add_argument("--overwrite", action="store_true",
+                    help="replace per_key.csv / summary.csv already in --out")
     args = ap.parse_args(argv)
 
+    check_not_overwriting(args.out, ["per_key.csv", "summary.csv"], args.overwrite)
     os.makedirs(args.out, exist_ok=True)
     master = np.random.default_rng(args.seed)
     print(f"[run_stats] master seed = {args.seed}; keys = {args.keys}; "
@@ -174,7 +180,15 @@ def main(argv=None) -> None:
         for s in summaries:
             w.writerow(s)
 
-    print(f"[run_stats] wrote {pk_path} and {sm_path}")
+    md_path = write_section(args.out, "run_stats", {
+        "master_seed": args.seed,
+        "keys": args.keys,
+        "n": args.n,
+        "variants": args.variants,
+        "seed_derivation": "per-key seeds drawn in order (n, variant) from "
+                           "np.random.default_rng(master_seed).integers(0, 2**63-1, size=keys)",
+    })
+    print(f"[run_stats] wrote {pk_path}, {sm_path} and {md_path}")
 
 
 if __name__ == "__main__":

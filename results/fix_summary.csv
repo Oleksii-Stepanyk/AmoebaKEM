@@ -1,0 +1,4 @@
+n,keys,blind_tested_full,blind_accepted_full,blind_tested_every4,blind_accepted_every4,attack_refused,attack_queries,honest_total,honest_correct_full,honest_identical_buggy_fixed,attack_refused_cleanly,blind_accept_rate_full,blind_accept_rate_every4
+64,100,3200,0,3200,3200,100,0,2000,2000,2000,100,0.0,1.0
+96,100,4800,0,4800,4800,100,0,2000,2000,2000,100,0.0,1.0
+128,100,6400,0,6400,6400,100,0,2000,2000,2000,100,0.0,1.0

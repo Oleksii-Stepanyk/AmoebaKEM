@@ -244,3 +244,68 @@ blind-mod accept rate under full = 0/320, 0/480, 0/640 (= 0.000); under every4 =
 honest Encaps/Decaps 200/200 each. (Full 100-key figures: user runs run_stats.)
 
 **Final suite:** 119 non-slow + 18 slow = 137 tests, all passing.
+
+---
+
+## Follow-up session (2026-12-05) — tooling, provenance, 100-key figures
+
+**Incident (recorded for honesty):** mid-session the five files in `results copy/`
+disappeared from the working tree (empty dir, mtime 12:04) without any command of
+this session touching them. They were restored byte-exact from the committed
+snapshot (`git checkout HEAD -- "results copy"`, then `git mv` to
+`results/smoke_3keys/`; `cmp` against the HEAD blobs: identical). Nothing in
+`results/` CSVs was modified.
+
+**Changes (none touch `attack/` or the experiment logic → the 100-key results stay valid, no rerun needed):**
+- `tests/test_experiments.py`: pins `theory_queries` (= #eq · (log2(window)+2), same
+  overhead for every variant) and checks one real n=64 attack per variant has
+  queries/eq within 3% of theory. Mutation-checked: re-introducing the old
+  "naive overhead = 1" makes 4 tests fail. Also tests no-overwrite refusal,
+  fix_report CSV/metadata output, shared metadata.json.
+- `experiments/fix_report.py`: writes `fix_per_key.csv` + `fix_summary.csv` and a
+  `fix_report` section of `metadata.json`; adds the buggy-vs-fixed identical-K check
+  (Decaps_every4 == Decaps_full == K on honest ciphertexts); `--out`, `--overwrite`.
+  Its 10-key numbers are unchanged (0/320, 0/480, 0/640). The 100-key run is done by the author.
+- `experiments/run_stats.py`: `--overwrite`; refuses to overwrite an earlier run's CSVs;
+  writes a `run_stats` section of `metadata.json` (master seed, keys, command line,
+  package versions, git commit + dirty flag). New `experiments/meta.py`.
+- `experiments/plots.py`: `--dir`; the query histogram is now one panel per
+  (variant, n) with its own axis (the shared axis squashed bars to slivers).
+  PNGs in `results/` regenerated from the 100-key CSVs (the earlier PNGs predated them).
+- `results/metadata.json` (+ `results/smoke_3keys/metadata.json`) written
+  RETROACTIVELY: master seed 1 was not recorded at run time; it was verified by
+  re-deriving all 900 (resp. 27) per-key seeds from `default_rng(1)` and matching every row.
+  Package versions in those files are those installed on 2026-12-05.
+- `.gitignore` added, `__pycache__/*.pyc` untracked; `requirements.txt` pinned
+  (Python 3.14.10).
+
+**100-key figures (from `results/summary.csv`, seed 1; success 900/900, fallbacks 0):**
+
+| n | variant | success (95% CP CI) | queries mean ± std | eq collected / used | queries/eq | theory | measured/theory |
+|---|---|---|---|---|---|---|---|
+| 64 | naive | 100/100 [0.9638, 1.0000] | 1187.85 ± 4.40 | 93 / 64 | 12.77 | 1181.1 | 1.0057 |
+| 64 | bounded | 100/100 [0.9638, 1.0000] | 919.56 ± 2.83 | 93 / 64 | 9.89 | 914.5 | 1.0056 |
+| 64 | early-stop | 100/100 [0.9638, 1.0000] | 632.36 ± 2.47 | 64 / 64 | 9.88 | 629.3 | 1.0049 |
+| 96 | naive | 100/100 [0.9638, 1.0000] | 1800.06 ± 5.08 | 141 / 96 | 12.77 | 1790.8 | 1.0052 |
+| 96 | bounded | 100/100 [0.9638, 1.0000] | 1432.39 ± 4.12 | 141 / 96 | 10.16 | 1426.8 | 1.0039 |
+| 96 | early-stop | 100/100 [0.9638, 1.0000] | 975.21 ± 3.64 | 96 / 96 | 10.16 | 971.4 | 1.0039 |
+| 128 | naive | 100/100 [0.9638, 1.0000] | 2413.84 ± 5.07 | 189 / 128 | 12.77 | 2400.4 | 1.0056 |
+| 128 | bounded | 100/100 [0.9638, 1.0000] | 1963.73 ± 6.43 | 189 / 128 | 10.39 | 1950.8 | 1.0066 |
+| 128 | early-stop | 100/100 [0.9638, 1.0000] | 1332.02 ± 4.77 | 128 / 128 | 10.41 | 1321.2 | 1.0082 |
+
+(theory uses the measured mean of equations collected; queries/eq = q_mean / eq_collected_mean.)
+
+**Corrections to the earlier post-review entry:**
+- The "12.65 (naive) / 9.74 (bounded) per equation" figures were a ONE-OFF
+  instrumented measurement on the smoke run. They are NOT reproducible from the
+  CSVs, which give 12.77 / 9.89 (n=64). Treat the CSV-derived numbers as authoritative.
+- The old explanation of the residual ("1.92 vs 2.0 boundary probes, bisection
+  averages below ceil(log2)") had the wrong sign: measured cost is 0.4–0.8% ABOVE
+  theory in all 9 cells. Cause: theory uses the real-valued log2(window) but integer
+  bisection averages slightly more (a separate throw-away simulation of the bisection
+  with Delta* ~ q/4 ± N(0, 2n) gives 10.77 steps for the naive window (0,1664] vs
+  log2(1664) = 10.70, and 7.89 / 8.16 / 8.40 for the bounded windows; adding the 2
+  boundary probes gives 12.77 / 9.89 / 10.16 / 10.40, matching the CSV queries/eq).
+  The main finding stands: the ~9% naive gap was the missing +1 in the old formula.
+
+**Tests:** non-slow suite 129 passed (119 + 10 new).

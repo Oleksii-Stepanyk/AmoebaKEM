@@ -1,0 +1,29 @@
+{
+  "run_stats": {
+    "command": "python -m experiments.run_stats --n 64 96 128 --keys 3 --seed 1  (reconstructed)",
+    "git_commit": "27824e5e038ffbb6569fb48780897cc2003055b3",
+    "git_dirty": true,
+    "keys": 3,
+    "master_seed": 1,
+    "n": [
+      64,
+      96,
+      128
+    ],
+    "note": "Written retroactively (2026-12-05), not by the run itself. master_seed was NOT recorded at run time; it was verified by re-deriving every per-key seed in per_key.csv from np.random.default_rng(seed).integers(0, 2**63-1, size=keys) in (n, variant) order and matching all rows. Package versions / python / git_commit describe the environment at the time this file was written, not necessarily the one that produced the CSVs The exact commit that produced the CSVs is unknown (CSVs are dated 2026-12-03; the only commit in the repo is a later snapshot)..",
+    "packages": {
+      "matplotlib": "3.11.2",
+      "numpy": "2.5.5",
+      "pytest": "9.2.0",
+      "scipy": "1.18.1"
+    },
+    "python": "3.14.10",
+    "retroactive": true,
+    "seed_derivation": "per-key seeds drawn in order (n, variant) from np.random.default_rng(master_seed).integers(0, 2**63-1, size=keys)",
+    "variants": [
+      "naive",
+      "bounded",
+      "early-stop"
+    ]
+  }
+}

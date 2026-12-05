@@ -1,4 +1,5 @@
-numpy
-pytest
-matplotlib
-scipy
+# Exact versions used for the submitted results. Python 3.14.10 (Linux).
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+pytest==9.2.0
